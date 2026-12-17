@@ -1,16 +1,16 @@
 # multicloud-lab
 
-A personal lab for learning and refreshing my AWS and Terraform skills, with GitHub Actions to come. I work mainly in Azure, and this repo is where I practice the same ideas on AWS through free labs and Claude-guided tutorials.
-
-Everything here runs on the AWS free plan from a personal account. Each lab is built with Terraform and torn down with `terraform destroy` when I'm done.
+Hands-on labs to build multi-cloud DevOps skills, starting from an Azure background and adding AWS, Terraform and GitHub Actions. Every lab is built, verified and destroyed, so the account stays at zero cost.
 
 ## Labs
 
-| Lab | What I practiced |
-|-----|------------------|
-| `aws/01-s3` | Terraform basics: providers, resources, references, state, drift, and destroy. Builds an S3 bucket with public access blocked and versioning on. |
+| Lab | What it builds | Concepts |
+|-----|----------------|----------|
+| `aws/01-s3` | S3 bucket with public access blocked and versioning on | Providers, resources, state, drift, `plan`/`apply`/`destroy` |
+| `aws/02-vpc` | VPC, public and private subnets across two AZs, internet gateway, route table, security group with SSH limited to one IP, EC2 instance | Dependency graph, data sources (AZs, latest AMI), variables, IMDSv2, tagging |
 
 ## Notes
 
-- Terraform state and `.terraform/` are never committed. See `.gitignore`.
-- AWS credentials are never stored in this repo.
+- Region: `us-east-2`
+- State is local and gitignored. Secrets and `*.tfvars` are never committed.
+- Each lab is destroyed at the end of the session.
