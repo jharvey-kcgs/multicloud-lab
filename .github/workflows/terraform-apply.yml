@@ -12,6 +12,10 @@ permissions:
   id-token: write
   contents: read
 
+concurrency:
+    group: terraform-01-s3-production
+    cancel-in-progress: false
+    
 defaults:
   run:
     working-directory: aws/01-s3
