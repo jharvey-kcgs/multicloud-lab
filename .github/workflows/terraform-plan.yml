@@ -15,7 +15,7 @@ permissions:
 concurrency:
     group: terraform-01-s3-pr-${{ github.event.pull_request.number }}
     cancel-in-progress: true
-    
+
 defaults:
   run:
     working-directory: aws/01-s3
@@ -51,7 +51,7 @@ jobs:
 
       - name: Terraform Plan
         id: plan
-        run: terraform plan -no-color -input=false
+        run: terraform plan -input=false
         continue-on-error: true
 
       - name: Publish Plan to Job Summary
