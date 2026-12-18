@@ -178,9 +178,9 @@ resource "aws_s3_bucket" "tfstate" {
   bucket = "jharvey-tfstate-${data.aws_caller_identity.current.account_id}"
 
   # Optional safety guard: uncomment in real production so terraform destroy can't wipe state
-  # lifecycle {
-  #   prevent_destroy = true
-  # }
+  lifecycle {
+    prevent_destroy = true
+  }
 
   tags = {
     Name    = "Terraform-State-Bucket"
