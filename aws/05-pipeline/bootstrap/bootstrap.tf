@@ -145,3 +145,114 @@ resource "aws_iam_role_policy" "s3_lab_apply_permissions" {
     ]
   })
 }
+
+# Automatically look up your AWS Account ID for a globally unique bucket name
+data "aws_caller_identity" "current" {}
+
+# 1. Create the S3 State Bucket (distinct from jharvey-lab-*)
+resource "aws_s3_bucket" "tfstate" {
+  bucket = "jharvey-tfstate-${data.aws_caller_identity.current.account_id}"
+
+  # Optional safety guard: uncomment in real production so terraform destroy can't wipe state
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
+
+  tags = {
+    Name    = "Terraform-State-Bucket"
+    Project = var.project_tag
+  }
+}
+
+# 2. Block All Public Access (Private)
+resource "aws_s3_bucket_public_access_block" "tfstate" {
+  bucket = aws_s3_bucket.tfstate.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# 3. Enable Versioning (Protects against accidental state corruption or deletion)
+resource "aws_s3_bucket_versioning" "tfstate" {
+  bucket = aws_s3_bucket.tfstate.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# 4. Enable Server-Side Encryption (SSE-S3 / AES256)
+resource "aws_s3_bucket_server_side_encryption_configuration" "tfstate" {
+  bucket = aws_s3_bucket.tfstate.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "tfstate_plan_permissions" {
+  name = "01-s3-tfstate-plan-policy"
+  role = aws_iam_role.github_plan.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "ListStateBucket"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.tfstate.arn
+      },
+      {
+        Sid      = "ReadStateFile"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
+        Resource = "${aws_s3_bucket.tfstate.arn}/aws/01-s3/terraform.tfstate"
+      },
+      {
+        Sid    = "ManageStateLockFile"
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject"
+        ]
+        Resource = "${aws_s3_bucket.tfstate.arn}/aws/01-s3/terraform.tfstate.tflock"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "tfstate_apply_permissions" {
+  name = "01-s3-tfstate-apply-policy"
+  role = aws_iam_role.github_apply.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "ListStateBucket"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.tfstate.arn
+      },
+      {
+        Sid    = "ManageStateAndLockFile"
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject"
+        ]
+        Resource = [
+          "${aws_s3_bucket.tfstate.arn}/aws/01-s3/terraform.tfstate",
+          "${aws_s3_bucket.tfstate.arn}/aws/01-s3/terraform.tfstate.tflock"
+        ]
+      }
+    ]
+  })
+}
