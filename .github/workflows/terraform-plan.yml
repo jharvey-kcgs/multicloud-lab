@@ -1,0 +1,84 @@
+name: "Terraform Plan (01-s3)"
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "aws/01-s3/**"
+      - ".github/workflows/terraform-plan.yml"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+    group: terraform-01-s3-pr-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: aws/01-s3
+
+jobs:
+  plan:
+    name: "Terraform Plan"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        id: plan
+        run: terraform plan -input=false
+        continue-on-error: true
+
+      - name: Publish Plan to Job Summary
+        if: always()
+        env:
+          PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
+          PLAN_STDERR: ${{ steps.plan.outputs.stderr }}
+          PLAN_EXITCODE: ${{ steps.plan.outputs.exitcode }}
+        run: |
+          {
+            echo "### Terraform Plan Output (\`aws/01-s3\`)"
+            echo "**Exit Code:** \`${PLAN_EXITCODE}\`"
+            echo ""
+            if [ -n "$PLAN_STDOUT" ]; then
+              echo '```hcl'
+              echo "$PLAN_STDOUT"
+              echo '```'
+            fi
+            if [ -n "$PLAN_STDERR" ]; then
+              echo "#### Errors / Warnings"
+              echo '```text'
+              echo "$PLAN_STDERR"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
+      - name: Fail if Terraform Plan failed
+        if: steps.plan.outputs.exitcode != '0'
+        run: exit 1
