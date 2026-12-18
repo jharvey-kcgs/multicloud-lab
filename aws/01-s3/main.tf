@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.9"
+  required_version = ">= 1.10"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -9,6 +9,13 @@ terraform {
       source  = "hashicorp/random"
       version = ">= 3.0"
     }
+  }
+
+  backend "s3" {
+    key          = "aws/01-s3/terraform.tfstate"
+    region       = "us-east-2"
+    encrypt      = true
+    use_lockfile = true
   }
 }
 
@@ -26,6 +33,7 @@ resource "aws_s3_bucket" "lab" {
     Project = "multicloud-lab"
   }
 }
+
 resource "aws_s3_bucket_public_access_block" "lab" {
   bucket                  = aws_s3_bucket.lab.id
   block_public_acls       = true
@@ -33,6 +41,7 @@ resource "aws_s3_bucket_public_access_block" "lab" {
   ignore_public_acls      = true
   restrict_public_buckets = true
 }
+
 resource "aws_s3_bucket_versioning" "lab" {
   bucket = aws_s3_bucket.lab.id
   versioning_configuration {

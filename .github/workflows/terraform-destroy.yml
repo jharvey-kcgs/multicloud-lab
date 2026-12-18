@@ -1,0 +1,81 @@
+name: "Terraform Destroy (01-s3)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_destroy:
+        description: "Type 'destroy' to confirm tearing down aws/01-s3"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+defaults:
+  run:
+    working-directory: aws/01-s3
+
+jobs:
+  destroy:
+    name: "Terraform Destroy"
+    runs-on: ubuntu-latest
+    environment: production
+    if: github.event.inputs.confirm_destroy == 'destroy'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Terraform Init
+        run: terraform init -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Destroy
+        id: destroy
+        run: terraform destroy -auto-approve -no-color -input=false
+        continue-on-error: true
+
+      - name: Publish Destroy Output to Job Summary
+        if: always()
+        env:
+          DESTROY_STDOUT: ${{ steps.destroy.outputs.stdout }}
+          DESTROY_STDERR: ${{ steps.destroy.outputs.stderr }}
+          DESTROY_EXITCODE: ${{ steps.destroy.outputs.exitcode }}
+        run: |
+          {
+            echo "### Terraform Destroy Output (\`aws/01-s3\`)"
+            echo "**Exit Code:** \`${DESTROY_EXITCODE}\`"
+            echo ""
+            if [ -n "$DESTROY_STDOUT" ]; then
+              echo '```hcl'
+              echo "$DESTROY_STDOUT"
+              echo '```'
+            fi
+            if [ -n "$DESTROY_STDERR" ]; then
+              echo "#### Errors / Warnings"
+              echo '```text'
+              echo "$DESTROY_STDERR"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail if Terraform Destroy failed
+        if: steps.destroy.outputs.exitcode != '0'
+        run: exit 1

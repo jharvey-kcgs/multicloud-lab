@@ -1,0 +1,81 @@
+name: "Terraform Apply (01-s3)"
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "aws/01-s3/**"
+      - ".github/workflows/terraform-apply.yml"
+
+permissions:
+  id-token: write
+  contents: read
+
+defaults:
+  run:
+    working-directory: aws/01-s3
+
+jobs:
+  apply:
+    name: "Terraform Apply"
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Terraform Init
+        run: terraform init -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Apply
+        id: apply
+        run: terraform apply -auto-approve -no-color -input=false
+        continue-on-error: true
+
+      - name: Publish Apply Output to Job Summary
+        if: always()
+        env:
+          APPLY_STDOUT: ${{ steps.apply.outputs.stdout }}
+          APPLY_STDERR: ${{ steps.apply.outputs.stderr }}
+          APPLY_EXITCODE: ${{ steps.apply.outputs.exitcode }}
+        run: |
+          {
+            echo "### Terraform Apply Output (\`aws/01-s3\`)"
+            echo "**Exit Code:** \`${APPLY_EXITCODE}\`"
+            echo ""
+            if [ -n "$APPLY_STDOUT" ]; then
+              echo '```hcl'
+              echo "$APPLY_STDOUT"
+              echo '```'
+            fi
+            if [ -n "$APPLY_STDERR" ]; then
+              echo "#### Errors / Warnings"
+              echo '```text'
+              echo "$APPLY_STDERR"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
+      - name: Fail if Terraform Apply failed
+        if: steps.apply.outputs.exitcode != '0'
+        run: exit 1
