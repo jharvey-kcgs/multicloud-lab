@@ -61,7 +61,19 @@ resource "aws_iam_role_policy" "s3_lab_plan_permissions" {
           "s3:GetBucketLocation",
           "s3:GetBucketVersioning",
           "s3:GetBucketPublicAccessBlock",
-          "s3:GetBucketTagging"
+          "s3:GetBucketTagging",
+          "s3:GetBucketPolicy",
+          "s3:GetBucketAcl",
+          "s3:GetBucketCORS",
+          "s3:GetBucketWebsite",
+          "s3:GetEncryptionConfiguration",
+          "s3:GetLifecycleConfiguration",
+          "s3:GetBucketLogging",
+          "s3:GetBucketObjectLockConfiguration",
+          "s3:GetBucketRequestPayment",
+          "s3:GetAccelerateConfiguration",
+          "s3:GetReplicationConfiguration"
+
         ]
         Resource = "arn:aws:s3:::jharvey-lab-*"
       },
@@ -126,7 +138,18 @@ resource "aws_iam_role_policy" "s3_lab_apply_permissions" {
           "s3:GetBucketPublicAccessBlock",
           "s3:PutBucketPublicAccessBlock",
           "s3:GetBucketTagging",
-          "s3:PutBucketTagging"
+          "s3:PutBucketTagging",
+          "s3:GetBucketPolicy",
+          "s3:GetBucketAcl",
+          "s3:GetBucketCORS",
+          "s3:GetBucketWebsite",
+          "s3:GetEncryptionConfiguration",
+          "s3:GetLifecycleConfiguration",
+          "s3:GetBucketLogging",
+          "s3:GetBucketObjectLockConfiguration",
+          "s3:GetBucketRequestPayment",
+          "s3:GetAccelerateConfiguration",
+          "s3:GetReplicationConfiguration"
         ]
         Resource = "arn:aws:s3:::jharvey-lab-*"
       },
@@ -145,6 +168,7 @@ resource "aws_iam_role_policy" "s3_lab_apply_permissions" {
     ]
   })
 }
+
 
 # Automatically look up your AWS Account ID for a globally unique bucket name
 data "aws_caller_identity" "current" {}
